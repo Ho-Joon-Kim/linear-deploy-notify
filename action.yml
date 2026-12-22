@@ -1,0 +1,36 @@
+name: Linear deploy notify
+description: Comment the deploy result (and the failure log) on the Linear issues linked to the merged PR.
+inputs:
+  environment:
+    description: Deploy environment name shown in the comment, e.g. staging or production.
+    required: true
+  result:
+    description: success, failure or cancelled. Usually needs.<deploy job>.result.
+    required: true
+  linear-api-key:
+    description: Linear personal API key (store it as a secret).
+    required: true
+  team-keys:
+    description: Comma separated Linear team keys to look for, e.g. ENG. Empty means every team in the workspace.
+    required: false
+    default: ''
+  log-file:
+    description: Optional log file to attach on failure. Empty means the logs of the failed jobs in this run.
+    required: false
+    default: ''
+  github-token:
+    description: Token used to find the merged PR and read job logs.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LINEAR_API_KEY: ${{ inputs.linear-api-key }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        RESULT: ${{ inputs.result }}
+        DEPLOY_ENV: ${{ inputs.environment }}
+        LINEAR_TEAM_KEYS: ${{ inputs.team-keys }}
+        LOG_FILE: ${{ inputs.log-file }}
+      run: node "$GITHUB_ACTION_PATH/resources/linear-deploy-notify/notify-linear.mjs" || echo "Linear notification failed (non-fatal)"
