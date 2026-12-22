@@ -33,25 +33,24 @@
 
 ## Jenkins
 
-1. Jenkins 관리 > System > Global Pipeline Libraries에 이 저장소를 등록합니다. Name `linear-notify`, Default version `v1`, Retrieval method Modern SCM > Git, Project Repository `https://github.com/Ho-Joon-Kim/linear-deploy-notify.git`
-2. Jenkins 관리 > Credentials > System > Global credentials > Add Credentials에서 두 개를 만듭니다. 이미 있으면 그대로 씁니다.
-   - ID `linear-api-key`: Linear 개인 API 키
-   - ID `github-token`: GitHub 토큰(대상 저장소의 PR과 커밋을 읽을 수 있으면 됨). Secret text, Username with password, GitHub App 중 어느 종류든 됩니다
-3. Jenkinsfile:
+Jenkins 관리 화면에서 라이브러리나 스크립트 승인을 설정할 필요가 없습니다. 자격증명 두 개만 있으면 됩니다.
+
+1. Jenkins 관리 > Credentials > System > Global credentials에 두 개를 만듭니다. 이미 있으면 그대로 씁니다.
+   - ID `linear-api-key`: Linear 개인 API 키 (Secret text)
+   - ID `github-token`: 대상 저장소의 PR과 커밋을 읽을 수 있는 GitHub 토큰. Secret text, Username with password, GitHub App 중 어느 종류든 됩니다
+2. [`jenkins/notify-linear.groovy`](jenkins/notify-linear.groovy)의 함수 두 개를 Jenkinsfile 맨 아래(pipeline 블록 밖)에 붙여 넣습니다. 알림 스크립트는 그 안에 적힌 커밋으로 고정해서 내려받습니다.
+3. post에서 부릅니다.
 
 ```groovy
-@Library('linear-notify') _
-
-pipeline {
-  // ...
-  post {
-    success { notifyLinear(result: 'success', environment: 'staging', repo: 'owner/name', teamKeys: 'ENG') }
-    failure { notifyLinear(result: 'failure', environment: 'staging', repo: 'owner/name', teamKeys: 'ENG') }
-  }
+post {
+  success { notifyLinear('success', 'staging', 'owner/name', 'ENG') }
+  failure { notifyLinear('failure', 'staging', 'owner/name', 'ENG') }
 }
 ```
 
-에이전트에 docker가 있어야 합니다. Jenkins 자체가 컨테이너 안에서 돈다면 `HOST_WORKSPACE`에 호스트 쪽 작업 경로를 넣어 두세요. 다른 자격증명 ID를 쓰려면 `linearCredentialsId`, `githubCredentialsId`를 넘기면 됩니다.
+sh가 도는 곳에 curl과 docker가 있어야 합니다. 실패 로그는 `JENKINS_HOME` 아래 빌드 로그 파일을 읽어서 붙이므로, sh가 컨트롤러에서 돌 때만 붙습니다(다른 에이전트면 로그 없이 댓글만 답니다). Jenkins 자체가 컨테이너 안에서 돈다면 `HOST_WORKSPACE`에 호스트 쪽 작업 경로를 넣어 두세요.
+
+전역 공유 라이브러리로 쓰고 싶다면 이 저장소를 Global Pipeline Libraries에 등록하고 `@Library('linear-notify') _` 뒤에 `notifyLinear(result: 'success', environment: 'staging', repo: 'owner/name', teamKeys: 'ENG')`처럼 불러도 됩니다(`vars/notifyLinear.groovy`).
 
 ## 입력값
 
