@@ -136,7 +136,10 @@ if (!issuePrs.size) {
 // 2. Failure log: a Jenkins console log file, or the failed jobs of this Actions run
 async function failureLog() {
 	if (env.LOG_FILE) {
-		const log = readFileSync(env.LOG_FILE, "utf8");
+		// Jenkins' raw build log file carries hidden console notes and ANSI colors; drop both
+		const log = readFileSync(env.LOG_FILE, "utf8")
+			.replace(/\x1b\[8mha:[^\x1b]*\x1b\[0m/g, "")
+			.replace(/\x1b\[[0-9;]*m/g, "");
 		// Jenkins: only look before the post section; the failed stage is the last stage entered before it
 		const at = log.indexOf("{ (Declarative: Post Actions)");
 		const text = at > 0 ? log.slice(0, log.lastIndexOf("\n", at) + 1) : log;
